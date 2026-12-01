@@ -1,4 +1,4 @@
-// Types for the globals injected at runtime by tests/setup/vitest-hooks.js.
+// Types for the globals injected at runtime by tests/setup/globals.js.
 // Kept in sync by hand with its `Object.assign(globalThis, ...)`: `vitest/globals` is not
 // used because it would also declare Vitest's `expect`, which the suite must never use.
 import type * as vitest from 'vitest';

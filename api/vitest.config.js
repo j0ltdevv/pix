@@ -2,9 +2,21 @@ import { defineConfig } from 'vitest/config';
 
 const isCI = Boolean(process.env.CI);
 
-const project = (name, setupFile, include, overrides = {}) => ({
+// Setup files run sequentially, in this order, before every test file:
+// - `vitest-env.js` first, as it fixes `process.env` before anything from `src/` reads the
+//   configuration (and so does `unit-env.js`, right after it);
+// - `common.js` last: Vitest runs the `afterEach` hooks of a same level in reverse order of
+//   registration (`sequence.hooks: 'stack'`), and `sinon.restore()` must run before the
+//   database cleanup, which would otherwise hang on a test that faked the timers.
+const SETUP_FILES = {
+  unit: ['vitest-env.js', 'unit-env.js', 'globals.js', 'common.js'],
+  integration: ['vitest-env.js', 'globals.js', 'integration.js', 'common.js'],
+  acceptance: ['vitest-env.js', 'globals.js', 'integration.js', 'acceptance.js', 'common.js'],
+};
+
+const project = (name, setupFiles, include, overrides = {}) => ({
   extends: true,
-  test: { name, setupFiles: [`./tests/setup/${setupFile}`], include, ...overrides },
+  test: { name, setupFiles: setupFiles.map((file) => `./tests/setup/${file}`), include, ...overrides },
 });
 
 export default defineConfig({
@@ -12,7 +24,7 @@ export default defineConfig({
     environment: 'node',
 
     // Deliberately false: the Mocha-compatible globals (describe/context/it/before*/after*)
-    // are injected by tests/setup/vitest-hooks.js, so that `expect` is always chai's and
+    // are injected by tests/setup/globals.js, so that `expect` is always chai's and
     // never Vitest's.
     globals: false,
 
@@ -41,7 +53,7 @@ export default defineConfig({
       : ['dot'],
     outputFile: { junit: process.env.VITEST_JUNIT_OUTPUT ?? './test-results/test-results.xml' },
 
-    // Always one project per invocation (`--project=…`): tests/setup/unit.js sets fake
+    // Always one project per invocation (`--project=…`): tests/setup/unit-env.js sets fake
     // database URLs at module scope, which would leak into the other projects if they shared
     // a worker.
     projects: [
@@ -53,17 +65,17 @@ export default defineConfig({
       // Serial on CI on purpose: api_unit_test runs on a `small` executor (1 vCPU, 2 GB) and
       // `os.availableParallelism()` reports the host's cores, not the container's cgroup
       // quota — a percentage there would spawn a dozen workers on a single core.
-      project('unit', 'vitest-unit.js', ['tests/**/unit/**/*test.{js,ts}'], {
+      project('unit', SETUP_FILES.unit, ['tests/**/unit/**/*test.{js,ts}'], {
         fileParallelism: !isCI,
         maxWorkers: isCI ? 1 : '50%',
         minWorkers: 1,
       }),
-      project('integration', 'vitest-integration.js', ['tests/**/integration/**/*test.{js,ts}']),
-      project('acceptance', 'vitest-acceptance.js', ['tests/**/acceptance/**/*test.{js,ts}']),
+      project('integration', SETUP_FILES.integration, ['tests/**/integration/**/*test.{js,ts}']),
+      project('acceptance', SETUP_FILES.acceptance, ['tests/**/acceptance/**/*test.{js,ts}']),
       // Backs the `modulix:test` script. These tests validate module JSON content, so they run
       // with the unit setup and need no database — including the one that lives under
       // `acceptance/`, which the acceptance project also picks up with a database.
-      project('modulix', 'vitest-unit.js', [
+      project('modulix', SETUP_FILES.unit, [
         'tests/devcomp/unit/infrastructure/datasources/learning-content/module-datasource_test.js',
         'tests/devcomp/unit/infrastructure/datasources/learning-content/validation/module-validation_test.js',
         'tests/devcomp/unit/infrastructure/repositories/module-repository_test.js',
