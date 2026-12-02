@@ -132,14 +132,7 @@ const findAllWithConsumptionsByOrganizationId = async function ({ organizationId
     )
     .orderBy([{ column: 'credits_consumptions.consumed_at' }, { column: 'credits_consumptions.id' }]);
 
-  const consumptionsByLotId = Object.groupBy(
-    consumptions.map(({ deletedAt, firstName, lastName, ...consumption }) => ({
-      ...consumption,
-      firstName: deletedAt ? null : firstName,
-      lastName: deletedAt ? null : lastName,
-    })),
-    ({ creditsLotId }) => creditsLotId,
-  );
+  const consumptionsByLotId = Object.groupBy(consumptions, ({ creditsLotId }) => creditsLotId);
 
   return lots.map(
     (lot) =>

@@ -1,5 +1,6 @@
 import { expect } from 'chai';
 
+import { CreditsLotConsumption } from '../../../../../../src/organizational-entities/domain/credits/models/CreditsLotConsumption.js';
 import { OrganizationCreditsLotWithConsumptions } from '../../../../../../src/organizational-entities/domain/credits/models/OrganizationCreditsLotWithConsumptions.js';
 
 describe('Unit | Organizational Entities | Domain | Credits | Models | OrganizationCreditsLotWithConsumptions', function () {
@@ -24,6 +25,32 @@ describe('Unit | Organizational Entities | Domain | Credits | Models | Organizat
     // then
     expect(lot.consumedCount).to.equal(2);
     expect(lot.availableCount).to.equal(8);
+  });
+
+  it('instanciates a CreditsLotConsumption from each consumption', function () {
+    // given
+    const secondConsumption = {
+      organizationLearnerId: 2,
+      firstName: 'George',
+      lastName: 'Abitbol',
+      consumedAt: new Date('2026-02-01'),
+      deletedAAt: new Date('2026-02-01'),
+    };
+
+    const lot = new OrganizationCreditsLotWithConsumptions({
+      id: 1,
+      count: 10,
+      activationDate: new Date('2026-01-01'),
+      expirationDate: new Date('2999-12-31'),
+      reference: 'REF',
+      consumptions: [consumption, secondConsumption],
+    });
+
+    // then
+    expect(lot.consumptions).lengthOf(2);
+    for (const consumption of lot.consumptions) {
+      expect(consumption).to.be.instanceOf(CreditsLotConsumption);
+    }
   });
 
   it('returns negative value for available count if consumptions are greater than credits lot count', function () {
