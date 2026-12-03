@@ -5,12 +5,17 @@ import {
 import { ORGANIZATION_FEATURE } from '../../../../shared/constants.js';
 import { DomainTransaction } from '../../../../shared/domain/DomainTransaction.js';
 import { CampaignParticipationStatuses } from '../../../shared/domain/constants.ts';
-import { UserToRemind } from '../../domain/read-models/UserToRemind.js';
+import type { UserToRemind } from '../../domain/read-models/UserToRemind.ts';
 
-const findCampaignParticipantsToRemind = async function ({ currentDate }) {
+type ParticipationReminderRepository = {
+  findCampaignParticipantsToRemind: (currentDate: Date) => Promise<UserToRemind[]>;
+  findCombinedCourseParticipantsToRemind: (currentDate: Date) => Promise<UserToRemind[]>;
+};
+
+const findCampaignParticipantsToRemind = async function (currentDate: Date): Promise<UserToRemind[]> {
   const knexConn = DomainTransaction.getConnection();
 
-  const participants = await knexConn('campaign-participations')
+  return knexConn<UserToRemind>('campaign-participations')
     .select('users.id', 'users.firstName', 'users.lastName', 'users.email')
     .join(
       'view-active-organization-learners',
@@ -33,14 +38,12 @@ const findCampaignParticipantsToRemind = async function ({ currentDate }) {
     .whereNotNull('users.email')
     .where('view-active-organization-learners.isDisabled', false)
     .where('features.key', ORGANIZATION_FEATURE.PARTICIPATION_REMINDER.key);
-
-  return participants.map((participant) => new UserToRemind(participant));
 };
 
-const findCombinedCourseParticipantsToRemind = async function ({ currentDate }) {
+const findCombinedCourseParticipantsToRemind = async function (currentDate: Date): Promise<UserToRemind[]> {
   const knexConn = DomainTransaction.getConnection();
 
-  const participants = await knexConn('organization_learner_participations')
+  return knexConn('organization_learner_participations')
     .select('users.id', 'users.firstName', 'users.lastName', 'users.email')
     .join(
       'view-active-organization-learners',
@@ -64,8 +67,10 @@ const findCombinedCourseParticipantsToRemind = async function ({ currentDate }) 
     .whereNotNull('users.email')
     .where('view-active-organization-learners.isDisabled', false)
     .where('features.key', ORGANIZATION_FEATURE.PARTICIPATION_REMINDER.key);
-
-  return participants.map((participant) => new UserToRemind(participant));
 };
 
-export { findCampaignParticipantsToRemind, findCombinedCourseParticipantsToRemind };
+export {
+  findCampaignParticipantsToRemind,
+  findCombinedCourseParticipantsToRemind,
+  type ParticipationReminderRepository,
+};
